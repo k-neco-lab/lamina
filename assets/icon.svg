@@ -1,0 +1,36 @@
+<svg
+  width="100"
+  height="100"
+  viewBox="0 0 100 100"
+  xmlns="http://www.w3.org/2000/svg"
+>
+  <path
+    d="M 34 10 L 90 10 L 90 66 Q 68 68 66 90 L 10 90 L 10 34 Q 32 32 34 10 Z"
+    fill="#059669"
+  />
+  <!-- C2 180-deg symmetric stepped UI sheet corners + center focal core (19x 4x4px squares on 4n grid) -->
+  <g fill="#FFFFFF">
+    <!-- Upper-right sheet corner L -->
+    <rect x="44" y="36" width="4" height="4" />
+    <rect x="48" y="36" width="4" height="4" />
+    <rect x="52" y="36" width="4" height="4" />
+    <rect x="56" y="36" width="4" height="4" />
+    <rect x="60" y="36" width="4" height="4" />
+    <rect x="60" y="40" width="4" height="4" />
+    <rect x="60" y="44" width="4" height="4" />
+    <rect x="60" y="48" width="4" height="4" />
+    <rect x="60" y="52" width="4" height="4" />
+    <!-- Center focal core -->
+    <rect x="48" y="48" width="4" height="4" />
+    <!-- Lower-left sheet corner L -->
+    <rect x="36" y="44" width="4" height="4" />
+    <rect x="36" y="48" width="4" height="4" />
+    <rect x="36" y="52" width="4" height="4" />
+    <rect x="36" y="56" width="4" height="4" />
+    <rect x="36" y="60" width="4" height="4" />
+    <rect x="40" y="60" width="4" height="4" />
+    <rect x="44" y="60" width="4" height="4" />
+    <rect x="48" y="60" width="4" height="4" />
+    <rect x="52" y="60" width="4" height="4" />
+  </g>
+</svg>
