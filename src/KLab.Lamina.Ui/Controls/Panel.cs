@@ -8,6 +8,8 @@ namespace KLab.Lamina.Ui;
 public class Panel : ContainerControl
 {
     private Color background = Color.Transparent;
+    private Color backgroundBottom = Color.Transparent;
+    private Color topHighlightColor = Color.Transparent;
     private Color borderColor = Color.Transparent;
     private float borderWidth;
     private float cornerRadius;
@@ -17,6 +19,18 @@ public class Panel : ContainerControl
     {
         get => background;
         set => SetRender(ref background, value);
+    }
+
+    public Color BackgroundBottom
+    {
+        get => backgroundBottom;
+        set => SetRender(ref backgroundBottom, value);
+    }
+
+    public Color TopHighlightColor
+    {
+        get => topHighlightColor;
+        set => SetRender(ref topHighlightColor, value);
     }
 
     public Color BorderColor
@@ -66,16 +80,41 @@ public class Panel : ContainerControl
 
     protected override void RenderContent(IDrawContext context, Rect area)
     {
-        DrawBox(context, area, Background, BorderColor, CornerRadius, BorderWidth);
+        DrawBox(context, area, Background, BackgroundBottom, TopHighlightColor, BorderColor, CornerRadius, BorderWidth);
         RenderChildren(context);
     }
 
     protected static void DrawBox(
-        IDrawContext context, Rect area, Color fill, Color stroke, float radius, float borderWidth)
+        IDrawContext context, Rect area, Color fill, Color stroke, float radius, float borderWidth) =>
+        DrawBox(context, area, fill, Color.Transparent, Color.Transparent, stroke, radius, borderWidth);
+
+    protected static void DrawBox(
+        IDrawContext context,
+        Rect area,
+        Color fill,
+        Color fillBottom,
+        Color topHighlight,
+        Color stroke,
+        float radius,
+        float borderWidth)
     {
-        if (fill.A > 0)
+        if (fillBottom.A > 0 && fill.A > 0)
+        {
+            context.FillLinearGradientRoundedRect(area, radius, fill, fillBottom);
+        }
+        else if (fill.A > 0)
         {
             context.FillRoundedRect(area, radius, fill);
+        }
+        if (topHighlight.A > 0 && area.Width > 8f && area.Height > 4f)
+        {
+            float inset = MathF.Max(borderWidth, MathF.Min(radius * 0.6f, area.Width * 0.25f));
+            float hlWidth = area.Width - inset * 2f;
+            if (hlWidth > 2f)
+            {
+                context.FillRoundedRect(new Rect(area.X + inset, area.Y + MathF.Max(0.5f, borderWidth), hlWidth, 1f),
+                    0.5f, topHighlight);
+            }
         }
         if (borderWidth > 0 && stroke.A > 0)
         {

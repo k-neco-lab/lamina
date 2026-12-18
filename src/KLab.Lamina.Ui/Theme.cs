@@ -2,35 +2,36 @@
 
 namespace KLab.Lamina.Ui;
 
-// Every value below is carried over unchanged from the old ThemePalette, DesktopPalette, UiMetrics, UiTheme and
-// DesktopUiTheme defaults. Look and feel changes belong to a later package.
+// K-Lab dark frosted charcoal (#14161B) + amber (#FF9D42) theme with translucent spatial depth.
 public sealed record Theme
 {
     public Color Text { get; init; } = Color.Parse("#F4F5F7");
     public Color Muted { get; init; } = Color.Parse("#A8B0BC");
     public Color Disabled { get; init; } = Color.Parse("#6E7480");
-    public Color Panel { get; init; } = Color.Parse("#F614161B");
-    public Color Border { get; init; } = Color.Parse("#38FFFFFF");
+    public Color Panel { get; init; } = Color.Parse("#E014161B");
+    public Color PanelTopTint { get; init; } = Color.Parse("#EA1C2029");
+    public Color TopHighlight { get; init; } = Color.Parse("#30FFFFFF");
+    public Color Border { get; init; } = Color.Parse("#22FFFFFF");
     public Color Accent { get; init; } = Color.Parse("#FF9D42");
     public Color Attention { get; init; } = Color.Parse("#FF9D42");
-    public Color Control { get; init; } = Color.Parse("#FF222630");
-    public Color Hover { get; init; } = Color.Parse("#FF382A1E");
-    public Color Pressed { get; init; } = Color.Parse("#FF4B3019");
-    public Color Selected { get; init; } = Color.Parse("#FF352517");
-    public Color ControlBorder { get; init; } = Color.Parse("#30FFFFFF");
-    public Color DisabledControl { get; init; } = Color.Parse("#901A1D24");
-    public Color Popup { get; init; } = Color.Parse("#FA161920");
-    public Color StrongBorder { get; init; } = Color.Parse("#70FFFFFF");
+    public Color Control { get; init; } = Color.Parse("#CC242833");
+    public Color Hover { get; init; } = Color.Parse("#E63B2C1E");
+    public Color Pressed { get; init; } = Color.Parse("#F04E3119");
+    public Color Selected { get; init; } = Color.Parse("#D8382618");
+    public Color ControlBorder { get; init; } = Color.Parse("#26FFFFFF");
+    public Color DisabledControl { get; init; } = Color.Parse("#801A1D24");
+    public Color Popup { get; init; } = Color.Parse("#EB161920");
+    public Color StrongBorder { get; init; } = Color.Parse("#55FFFFFF");
     public Color SliderTrack { get; init; } = Color.Parse("#FF3A3F4B");
-    public Color Section { get; init; } = Color.Parse("#FF1B1E26");
+    public Color Section { get; init; } = Color.Parse("#B81A1E28");
     public Color SelectedBorder { get; init; } = Color.Parse("#D0FF9D42");
-    public Color Divider { get; init; } = Color.Parse("#24FFFFFF");
+    public Color Divider { get; init; } = Color.Parse("#1EFFFFFF");
     public Color Danger { get; init; } = Color.Parse("#FF5A5A");
     public Color OnAccent { get; init; } = Color.Parse("#FFFFFF");
     public Color Scrim { get; init; } = Color.Parse("#B0000000");
-    public Color Dialog { get; init; } = Color.Parse("#F614161B");
-    public Color ContentPanel { get; init; } = Color.Parse("#FF1E2129");
-    public Color NavigationPanel { get; init; } = Color.Parse("#FF161920");
+    public Color Dialog { get; init; } = Color.Parse("#EB14161B");
+    public Color ContentPanel { get; init; } = Color.Parse("#EB1A1D24");
+    public Color NavigationPanel { get; init; } = Color.Parse("#E6151820");
     public Color NavigationSelected { get; init; } = Color.Parse("#33FF9D42");
 
     public Color DesktopBackground { get; init; } = Color.Parse("#FF101010");
@@ -55,8 +56,8 @@ public sealed record Theme
     public float IconSize { get; init; } = 32f;
     public float HeaderHeight { get; init; } = 48f;
     public float ScrollbarWidth { get; init; } = 14f;
-    public float PanelRadius { get; init; } = 12f;
-    public float ControlRadius { get; init; } = 6f;
+    public float PanelRadius { get; init; } = 18f;
+    public float ControlRadius { get; init; } = 10f;
     public float PanelBorderWidth { get; init; } = 1f;
     public float ControlBorderWidth { get; init; } = 1f;
     public float NavigationWidth { get; init; } = 104f;

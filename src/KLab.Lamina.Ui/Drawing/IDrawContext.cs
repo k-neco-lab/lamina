@@ -15,6 +15,8 @@ public interface IDrawContext : ITextMeasurer
 {
     void Clear(Color color);
     void FillRoundedRect(Rect rect, float radius, Color color);
+    void FillLinearGradientRoundedRect(Rect rect, float radius, Color topColor, Color bottomColor) =>
+        FillRoundedRect(rect, radius, topColor);
     void StrokeRoundedRect(Rect rect, float radius, Color color, float width);
     // Extra beyond the minimum list: icons are vector paths, so the backend must be able to draw them.
     void FillPath(VectorPath path, Color color);

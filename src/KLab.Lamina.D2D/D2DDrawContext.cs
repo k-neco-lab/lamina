@@ -184,6 +184,30 @@ public sealed class D2DDrawContext : IDrawContext, IDisposable
         context.FillRoundedRectangle(new RoundedRectangle(ToRaw(rect), radius, radius), brush);
     }
 
+    public void FillLinearGradientRoundedRect(Rect rect, float radius, Color topColor, Color bottomColor)
+    {
+        if ((topColor.A == 0 && bottomColor.A == 0) || rect.Width <= 0 || rect.Height <= 0)
+        {
+            return;
+        }
+        if (topColor == bottomColor)
+        {
+            FillRoundedRect(rect, radius, topColor);
+            return;
+        }
+        var stops = new[]
+        {
+            new GradientStop(0f, ToColor4(topColor)),
+            new GradientStop(1f, ToColor4(bottomColor)),
+        };
+        using var stopCollection = context.CreateGradientStopCollection(stops);
+        var props = new LinearGradientBrushProperties(
+            new Vector2(rect.X, rect.Y),
+            new Vector2(rect.X, rect.Bottom));
+        using var brush = context.CreateLinearGradientBrush(props, stopCollection);
+        context.FillRoundedRectangle(new RoundedRectangle(ToRaw(rect), radius, radius), brush);
+    }
+
     public void StrokeRoundedRect(Rect rect, float radius, Color color, float width)
     {
         if (color.A == 0 || width <= 0 || rect.Width <= 0 || rect.Height <= 0)

@@ -23,7 +23,7 @@
 - `Drawing/`: `IDrawContext`, `Color`, `Geometry`, `Text`, `VectorPath`.
 - `Icons/`: `IconCatalog`, `IconShapes`.
 - `Animation/`: `Tween`.
-- `Theme` / `ThemeService`: Light/dark semantic color tokens and theme switching.
+- `Theme` / `ThemeService`: Light/dark semantic color tokens, panel material tokens (v2.1 `Theme` + `Panel`/`Button` surface & border styling via `IDrawContext`/`D2DDrawContext`), and theme switching.
 
 ### `KLab.Lamina.D2D` (`src/KLab.Lamina.D2D/`)
 - `VrD3D11Device`: D3D11 + D2D1 + DirectWrite device initialization (hardware with WARP fallback).
@@ -33,6 +33,6 @@
 - `D2DPanelSurfaceHost`: Combines `UiRoot`, `SharedTextureSwapChain`, and `D2DDrawContext` into an `IVrOverlayFrameSurface` + `IVrPanelInputSink`.
 
 ## Verification (`tests/KLab.Lamina.Tests/`)
-- `Ui/MultiPointerPanelRouterTests.cs` & `Ui/MultiPointerUiTests.cs`: Cross-panel and in-panel multi-pointer hover, capture, click-slop, and cancel semantics.
+- `Ui/MultiPointerPanelRouterTests.cs`, `Ui/MultiPointerUiTests.cs` & `Ui/ThemeAndPanelMaterialTests.cs`: Cross-panel and in-panel multi-pointer hover, capture, click-slop, cancel semantics, and v2.1 theme/panel material rendering.
 - `D2D/D2DGpuTests.cs`: Real D3D11/D2D1 GPU rendering, premultiplied alpha readback, shared texture swap-chain double buffering, and resize retirement.
 - `Spatial/SpatialHitArbiterTests.cs`, `SpatialPoseMathTests.cs`, `VrHandActionTrackerTests.cs`, `VrOverlaySceneCoordinatorTests.cs`: Coplanar arbitration, seam lock, pose math, action grace ticks, and full scene coordination.

@@ -154,8 +154,11 @@ public class Button : Panel
                     : Color.Lerp(theme.ControlBorder, theme.SelectedBorder, h * 0.45f);
             }
         }
-        DrawBox(context, area, fill, border, CornerRadius > 0 ? CornerRadius : theme.ControlRadius,
-            theme.ControlBorderWidth);
+        var topHighlight = IsEnabled && (!Borderless || Selected)
+            ? Color.Lerp(theme.TopHighlight.WithAlpha(24), theme.TopHighlight, MathF.Max(hoverAnim, Selected ? 0.6f : 0f))
+            : Color.Transparent;
+        DrawBox(context, area, fill, Color.Transparent, topHighlight, border,
+            CornerRadius > 0 ? CornerRadius : theme.ControlRadius, theme.ControlBorderWidth);
         RenderChildren(context);
     }
 }
