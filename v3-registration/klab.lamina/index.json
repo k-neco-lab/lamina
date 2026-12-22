@@ -3,10 +3,10 @@
   "count": 1,
   "items": [
     {
-      "@id": "https://raw.githubusercontent.com/k-neco-lab/lamina/feed/v3-registration/klab.lamina/index.json#page/0.1.0/0.1.0",
-      "count": 1,
+      "@id": "https://raw.githubusercontent.com/k-neco-lab/lamina/feed/v3-registration/klab.lamina/index.json#page/0.1.0/0.2.0",
+      "count": 2,
       "lower": "0.1.0",
-      "upper": "0.1.0",
+      "upper": "0.2.0",
       "items": [
         {
           "@id": "https://raw.githubusercontent.com/k-neco-lab/lamina/feed/v3-registration/klab.lamina/0.1.0.json",
@@ -41,6 +41,42 @@
               }
             ],
             "licenseExpression": "MIT",
+            "projectUrl": "https://github.com/k-neco-lab/lamina"
+          }
+        },
+        {
+          "@id": "https://raw.githubusercontent.com/k-neco-lab/lamina/feed/v3-registration/klab.lamina/0.2.0.json",
+          "packageContent": "https://raw.githubusercontent.com/k-neco-lab/lamina/feed/v3-flatcontainer/klab.lamina/0.2.0/klab.lamina.0.2.0.nupkg",
+          "registration": "https://raw.githubusercontent.com/k-neco-lab/lamina/feed/v3-registration/klab.lamina/index.json",
+          "catalogEntry": {
+            "@id": "https://raw.githubusercontent.com/k-neco-lab/lamina/feed/v3-registration/klab.lamina/0.2.0.json",
+            "id": "KLab.Lamina",
+            "version": "0.2.0",
+            "authors": "K-Lab",
+            "description": "UI-engine-agnostic Layer 1 SteamVR overlay runtime, 3D spatial pose math, dual-hand hit arbitration, and action-set grace tracking.",
+            "listed": true,
+            "packageContent": "https://raw.githubusercontent.com/k-neco-lab/lamina/feed/v3-flatcontainer/klab.lamina/0.2.0/klab.lamina.0.2.0.nupkg",
+            "tags": [
+              "openvr",
+              "steamvr",
+              "vr",
+              "overlay",
+              "direct2d",
+              "ui",
+              "dotnet"
+            ],
+            "dependencyGroups": [
+              {
+                "targetFramework": "net10.0",
+                "dependencies": [
+                  {
+                    "id": "KLab.Lamina.Abstractions",
+                    "range": "[0.2.0, )"
+                  }
+                ]
+              }
+            ],
+            "licenseExpression": "MPL-2.0",
             "projectUrl": "https://github.com/k-neco-lab/lamina"
           }
         }
