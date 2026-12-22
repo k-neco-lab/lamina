@@ -321,7 +321,7 @@ def build_static_feed(nupkg_paths: list[Path], out_dir: Path, base_url: str) -> 
     readme_lines = [
         "# Lamina Static NuGet V3 Feed",
         "",
-        "Static NuGet V3 package feed for **K Lab**'s Lamina packages, published locally via `scripts/publish-feed.py` (zero GitHub Actions).",
+        "Static NuGet V3 package feed for **K-Lab**'s Lamina packages, published locally via `scripts/publish-feed.py` (zero GitHub Actions).",
         "",
         "## Feed URL",
         "",

@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-**Lamina** (developed by **K-Lab**) incorporates or depends on the following third-party software components. All original Lamina code is licensed under the MIT License (see [LICENSE](LICENSE)).
+**Lamina** (developed by **K-Lab**) incorporates or depends on the following third-party software components. All original Lamina code is licensed under the Mozilla Public License 2.0 (`MPL-2.0`, see [LICENSE](LICENSE)).
 
 ---
 

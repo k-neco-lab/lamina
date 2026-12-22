@@ -5,11 +5,11 @@
 <h1 align="center">Lamina</h1>
 
 <p align="center">
-  <strong>MIT-licensed .NET 10 OpenVR overlay runtime and native multi-pointer Direct2D UI toolkit by K-Lab.</strong>
+  <strong>MPL-2.0 licensed .NET 10 OpenVR overlay runtime and native multi-pointer Direct2D UI toolkit by K-Lab.</strong>
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-blue.svg" /></a>
+  <a href="LICENSE"><img alt="License: MPL-2.0" src="https://img.shields.io/badge/License-MPL--2.0-brightgreen.svg" /></a>
   <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10.0-512BD4.svg" />
   <img alt="Platform: Windows (D2D)" src="https://img.shields.io/badge/D2D%20Backend-Windows%2010%2B-0078D6.svg" />
 </p>
@@ -87,10 +87,10 @@ Then reference the packages you need in your `.csproj`:
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="KLab.Lamina.Abstractions" Version="0.1.0" />
-  <PackageReference Include="KLab.Lamina" Version="0.1.0" />
-  <PackageReference Include="KLab.Lamina.Ui" Version="0.1.0" />
-  <PackageReference Include="KLab.Lamina.D2D" Version="0.1.0" />
+  <PackageReference Include="KLab.Lamina.Abstractions" Version="0.2.0" />
+  <PackageReference Include="KLab.Lamina" Version="0.2.0" />
+  <PackageReference Include="KLab.Lamina.Ui" Version="0.2.0" />
+  <PackageReference Include="KLab.Lamina.D2D" Version="0.2.0" />
 </ItemGroup>
 ```
 
@@ -232,6 +232,6 @@ lamina/
 
 ## License
 
-Lamina is licensed under the **MIT License**. See [LICENSE](LICENSE) for full details.
+Lamina is licensed under the **Mozilla Public License 2.0 (MPL-2.0)**. See [LICENSE](LICENSE) for full details.
 
 Third-party components (including Valve OpenVR in `vendor/openvr/` and Vortice.Windows packages) are subject to their respective licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -46,4 +46,4 @@ KLab.Lamina.D2D ──► KLab.Lamina.Ui ──► KLab.Lamina.Abstractions ◄�
 
 ## Licensing
 
-By contributing to Lamina, you agree that your contributions will be licensed under the project's [MIT License](LICENSE).
+By contributing to Lamina, you agree that your contributions will be licensed under the project's [Mozilla Public License 2.0 (MPL-2.0)](LICENSE).

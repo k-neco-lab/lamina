@@ -1,4 +1,4 @@
-// Copyright (c) K Lab. Licensed under the MIT License.
+// Copyright (c) K-Lab. Licensed under the MPL-2.0 License.
 
 using System.Numerics;
 using Xunit;

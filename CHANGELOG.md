@@ -4,7 +4,7 @@ All notable changes to **Lamina** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-22
 
 ### Added
 - **v2.1 Theme & Panel Material Tokens** (`KLab.Lamina.Ui`, `KLab.Lamina.D2D`):
@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Updated `README.md` with v2.1 theme/material documentation, verified quickstart example, and repository layout.
 
 ### Changed
+- **License**: Switched project license from MIT to **Mozilla Public License 2.0 (`MPL-2.0`)** across `LICENSE`, NuGet package metadata (`Directory.Build.props`), source headers, and documentation.
+- Standardized studio branding in NuGet metadata and documentation to **K-Lab**.
 - Refined `Theme.Default` translucent surface/border alpha values and increased default corner radii (`PanelRadius`: `12f` -> `18f`, `ControlRadius`: `6f` -> `10f`).
 - Sanitized sample overlay header text in `D2DGpuTests` to a neutral `"K-Lab Lamina Overlay"` string.
 

@@ -1,4 +1,4 @@
-// Copyright (c) K Lab. Licensed under the MIT License.
+// Copyright (c) K-Lab. Licensed under the MPL-2.0 License.
 
 // Icon geometry on a 20x20 grid, carried over from the old icon path data.
 namespace KLab.Lamina.Ui;
