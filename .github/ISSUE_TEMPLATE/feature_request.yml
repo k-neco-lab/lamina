@@ -1,0 +1,45 @@
+name: Feature Request
+description: Suggest a new capability, UI control, or API improvement for Lamina.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea to improve **Lamina**? Please describe the use case and proposed design below.
+
+  - type: dropdown
+    id: package
+    attributes:
+      label: Target Package
+      multiple: true
+      options:
+        - KLab.Lamina.Abstractions
+        - KLab.Lamina
+        - KLab.Lamina.Ui
+        - KLab.Lamina.D2D
+        - Documentation / Tooling
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Use Case
+      description: What problem are you trying to solve in your VR overlay application?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the API, control, or behavior you would like to see.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Any workarounds or alternative designs you considered.

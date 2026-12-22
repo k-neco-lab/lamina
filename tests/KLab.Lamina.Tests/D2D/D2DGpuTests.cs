@@ -342,7 +342,7 @@ public sealed class D2DGpuTests
             Spacing = 10f,
         };
         header.Add(new Icon("settings", 24f) { Color = Color.White, VerticalAlignment = Alignment.Center });
-        header.Add(new TextBlock("猫尾草工作室 Hako 悬浮层", 20f)
+        header.Add(new TextBlock("K-Lab Lamina Overlay", 20f)
         {
             Weight = FontWeight.SemiBold,
             Color = Color.White,
