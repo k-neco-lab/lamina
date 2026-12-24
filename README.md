@@ -10,7 +10,7 @@ Static NuGet V3 package feed for **K-Lab**'s Lamina packages, published locally 
 
 | Package | Versions |
 | --- | --- |
-| `KLab.Lamina` | `0.1.0`, `0.2.0`, `0.2.1` |
-| `KLab.Lamina.Abstractions` | `0.1.0`, `0.2.0`, `0.2.1` |
-| `KLab.Lamina.D2D` | `0.1.0`, `0.2.0`, `0.2.1` |
-| `KLab.Lamina.Ui` | `0.1.0`, `0.2.0`, `0.2.1` |
+| `KLab.Lamina` | `0.1.0`, `0.2.0`, `0.2.1`, `0.3.0` |
+| `KLab.Lamina.Abstractions` | `0.1.0`, `0.2.0`, `0.2.1`, `0.3.0` |
+| `KLab.Lamina.D2D` | `0.1.0`, `0.2.0`, `0.2.1`, `0.3.0` |
+| `KLab.Lamina.Ui` | `0.1.0`, `0.2.0`, `0.2.1`, `0.3.0` |
