@@ -171,11 +171,35 @@ public abstract class Control
             return null;
         }
         var local = point - Bounds.Origin - ChildOrigin;
-        foreach (var child in Children.Reverse())
+        var children = Children;
+        if (children is IReadOnlyList<Control> readOnlyList)
         {
-            if (child.HitTest(local) is { } hit)
+            for (int i = readOnlyList.Count - 1; i >= 0; i--)
             {
-                return hit;
+                if (readOnlyList[i].HitTest(local) is { } hit)
+                {
+                    return hit;
+                }
+            }
+        }
+        else if (children is IList<Control> list)
+        {
+            for (int i = list.Count - 1; i >= 0; i--)
+            {
+                if (list[i].HitTest(local) is { } hit)
+                {
+                    return hit;
+                }
+            }
+        }
+        else
+        {
+            foreach (var child in children.Reverse())
+            {
+                if (child.HitTest(local) is { } hit)
+                {
+                    return hit;
+                }
             }
         }
         return IsInteractive && IsEnabled ? this : null;

@@ -27,8 +27,14 @@ public sealed class Stack : ContainerControl
     {
         float main = 0, cross = 0;
         int count = 0;
-        foreach (var child in Items.Where(c => c.Visible))
+        var items = Items;
+        for (int i = 0; i < items.Count; i++)
         {
+            var child = items[i];
+            if (!child.Visible)
+            {
+                continue;
+            }
             var probe = Horizontal
                 ? new Vector2(float.PositiveInfinity, available.Y)
                 : new Vector2(available.X, float.PositiveInfinity);
@@ -44,8 +50,14 @@ public sealed class Stack : ContainerControl
     protected override void ArrangeContent(Vector2 size)
     {
         float cursor = 0;
-        foreach (var child in Items.Where(c => c.Visible))
+        var items = Items;
+        for (int i = 0; i < items.Count; i++)
         {
+            var child = items[i];
+            if (!child.Visible)
+            {
+                continue;
+            }
             float length = Horizontal ? child.DesiredSize.X : child.DesiredSize.Y;
             child.Arrange(Horizontal
                 ? new Rect(cursor, 0, length, size.Y)

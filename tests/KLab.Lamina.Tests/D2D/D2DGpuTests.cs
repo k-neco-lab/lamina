@@ -406,6 +406,54 @@ public sealed class D2DGpuTests
         Assert.True(drawContext.CachedGeometryCount <= 4);
     }
 
+    [Fact]
+    public void VrD3D11Device_ContextLock_SerializesConcurrentReadAndUploadSafely()
+    {
+        using var device = new VrD3D11Device(adapterIndex: 0, allowWarpFallback: false);
+        Assert.True(device.ContextLock is not null);
+
+        byte[] seed = new byte[64 * 64 * 4];
+        for (int i = 0; i < seed.Length; i += 4)
+        {
+            seed[i + 0] = 200;
+            seed[i + 1] = 120;
+            seed[i + 2] = 40;
+            seed[i + 3] = 255;
+        }
+
+        using var sharedHandle = device.CreateImageTexture(64, 64, seed);
+        var errors = new System.Collections.Concurrent.ConcurrentBag<Exception>();
+
+        Parallel.For(0, 8, i =>
+        {
+            try
+            {
+                for (int step = 0; step < 15; step++)
+                {
+                    if ((i & 1) == 0)
+                    {
+                        var bytes = device.ReadPixelsBgra(sharedHandle.Texture, out int w, out int h, out _);
+                        Assert.Equal(64, w);
+                        Assert.Equal(64, h);
+                        Assert.Equal(200, bytes[0]);
+                    }
+                    else
+                    {
+                        using var uploaded = device.CreateImageTexture(32, 32, seed);
+                        device.FlushContext();
+                        Assert.NotEqual(nint.Zero, uploaded.Texture.NativePointer);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                errors.Add(ex);
+            }
+        });
+
+        Assert.Empty(errors);
+    }
+
     private static Vector2 CenterInRoot(Control control)
     {
         var point = new Vector2(control.Bounds.Width / 2f, control.Bounds.Height / 2f);

@@ -39,6 +39,8 @@ public sealed class VrOverlaySceneCoordinator : IDisposable
     private readonly Dictionary<string, VrOverlayPanelEntry> panels = new(StringComparer.Ordinal);
     private readonly List<string> panelOrder = new();
     private readonly List<SpatialPanelTarget> targetBuffer = new();
+    private readonly HashSet<string> resolvedScratch = new(StringComparer.Ordinal);
+    private readonly HashSet<string> visitingScratch = new(StringComparer.Ordinal);
     private readonly bool ownsBackend;
     private bool disposed;
 
@@ -142,13 +144,16 @@ public sealed class VrOverlaySceneCoordinator : IDisposable
     /// </summary>
     public void ResolveAttachedPoses()
     {
-        var resolved = new HashSet<string>(StringComparer.Ordinal);
-        var visiting = new HashSet<string>(StringComparer.Ordinal);
+        resolvedScratch.Clear();
+        visitingScratch.Clear();
 
         for (int i = 0; i < panelOrder.Count; i++)
         {
-            ResolvePanelNode(panelOrder[i], resolved, visiting);
+            ResolvePanelNode(panelOrder[i], resolvedScratch, visitingScratch);
         }
+
+        resolvedScratch.Clear();
+        visitingScratch.Clear();
     }
 
     /// <summary>

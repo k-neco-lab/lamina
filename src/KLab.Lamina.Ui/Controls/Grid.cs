@@ -35,8 +35,14 @@ public sealed class Grid : ContainerControl
 
     protected override Vector2 MeasureContent(Vector2 available, ITextMeasurer measurer)
     {
-        columnSizes = new float[Columns.Count];
-        rowSizes = new float[Rows.Count];
+        if (columnSizes.Length != Columns.Count)
+        {
+            columnSizes = new float[Columns.Count];
+        }
+        if (rowSizes.Length != Rows.Count)
+        {
+            rowSizes = new float[Rows.Count];
+        }
         // Pass 1: fixed tracks, and auto tracks sized by their children measured without limit.
         for (int i = 0; i < Columns.Count; i++)
         {
@@ -46,8 +52,14 @@ public sealed class Grid : ContainerControl
         {
             rowSizes[i] = Rows[i].Unit == GridUnit.Fixed ? Rows[i].Value : 0;
         }
-        foreach (var child in Items.Where(c => c.Visible))
+        var items = Items;
+        for (int i = 0; i < items.Count; i++)
         {
+            var child = items[i];
+            if (!child.Visible)
+            {
+                continue;
+            }
             var (row, column) = CellOf(child);
             bool autoColumn = Columns[column].Unit == GridUnit.Auto;
             bool autoRow = Rows[row].Unit == GridUnit.Auto;
@@ -71,12 +83,17 @@ public sealed class Grid : ContainerControl
         DistributeStars(Columns, columnSizes, available.X);
         DistributeStars(Rows, rowSizes, available.Y);
         // Pass 2: measure every child at its final cell size so wrapped/ellipsized content sees its real width.
-        foreach (var child in Items.Where(c => c.Visible))
+        for (int i = 0; i < items.Count; i++)
         {
+            var child = items[i];
+            if (!child.Visible)
+            {
+                continue;
+            }
             var (row, column) = CellOf(child);
             child.Measure(new Vector2(columnSizes[column], rowSizes[row]), measurer);
         }
-        return new Vector2(columnSizes.Sum(), rowSizes.Sum());
+        return new Vector2(Sum(columnSizes, columnSizes.Length), Sum(rowSizes, rowSizes.Length));
     }
 
     protected override void ArrangeContent(Vector2 size)
@@ -84,12 +101,18 @@ public sealed class Grid : ContainerControl
         // Star tracks re-resolve against the final size; fixed and auto stay as measured.
         DistributeStars(Columns, columnSizes, size.X);
         DistributeStars(Rows, rowSizes, size.Y);
-        foreach (var child in Items.Where(c => c.Visible))
+        var items = Items;
+        for (int i = 0; i < items.Count; i++)
         {
+            var child = items[i];
+            if (!child.Visible)
+            {
+                continue;
+            }
             var (row, column) = CellOf(child);
             child.Arrange(new Rect(
-                columnSizes.Take(column).Sum(),
-                rowSizes.Take(row).Sum(),
+                Sum(columnSizes, column),
+                Sum(rowSizes, row),
                 columnSizes[column],
                 rowSizes[row]));
         }
@@ -101,9 +124,26 @@ public sealed class Grid : ContainerControl
         return (Math.Clamp(row, 0, Rows.Count - 1), Math.Clamp(column, 0, Columns.Count - 1));
     }
 
+    private static float Sum(float[] values, int count)
+    {
+        float total = 0;
+        for (int i = 0; i < count; i++)
+        {
+            total += values[i];
+        }
+        return total;
+    }
+
     private static void DistributeStars(List<GridLength> definitions, float[] sizes, float available)
     {
-        float totalWeight = definitions.Where(d => d.Unit == GridUnit.Star).Sum(d => d.Value);
+        float totalWeight = 0;
+        for (int i = 0; i < definitions.Count; i++)
+        {
+            if (definitions[i].Unit == GridUnit.Star)
+            {
+                totalWeight += definitions[i].Value;
+            }
+        }
         if (totalWeight <= 0 || float.IsInfinity(available))
         {
             return;

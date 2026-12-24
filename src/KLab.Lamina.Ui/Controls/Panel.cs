@@ -62,9 +62,10 @@ public class Panel : ContainerControl
         var inner = new Vector2(MathF.Max(0, available.X - Padding.Horizontal),
             MathF.Max(0, available.Y - Padding.Vertical));
         var size = Vector2.Zero;
-        foreach (var child in Items)
+        var items = Items;
+        for (int i = 0; i < items.Count; i++)
         {
-            size = Vector2.Max(size, child.Measure(inner, measurer));
+            size = Vector2.Max(size, items[i].Measure(inner, measurer));
         }
         return size + new Vector2(Padding.Horizontal, Padding.Vertical);
     }
@@ -72,9 +73,10 @@ public class Panel : ContainerControl
     protected override void ArrangeContent(Vector2 size)
     {
         var slot = new Rect(0, 0, size.X, size.Y).Deflate(Padding);
-        foreach (var child in Items)
+        var items = Items;
+        for (int i = 0; i < items.Count; i++)
         {
-            child.Arrange(slot);
+            items[i].Arrange(slot);
         }
     }
 

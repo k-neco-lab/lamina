@@ -117,10 +117,45 @@ public sealed class VrD3D11Device : IDisposable
     public ID2D1Device D2DDevice { get; }
     public IDWriteFactory2 DWriteFactory { get; }
 
+    /// <summary>
+    /// Leaf lock serializing multi-call D3D11 ImmediateContext sequences (e.g. UpdateSubresource+Flush,
+    /// CopyResource+Map+Unmap, ClearState+Flush, D2D EndFrame flush) across threads sharing this device.
+    /// Never acquire another lock while holding <see cref="ContextLock"/>.
+    /// </summary>
+    public Lock ContextLock { get; } = new();
+
     public bool IsDeviceLost => !disposed && Device.DeviceRemovedReason.Failure;
 
     public static bool IsDeviceRemoved(int hresult) =>
         hresult == DxgiErrorDeviceRemoved || hresult == DxgiErrorDeviceReset;
+
+    /// <summary>
+    /// Walks an exception chain and returns true if any exception carries <c>DXGI_ERROR_DEVICE_REMOVED</c>
+    /// or <c>DXGI_ERROR_DEVICE_RESET</c>.
+    /// </summary>
+    public static bool IsDeviceRemoved(Exception? exception)
+    {
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (IsDeviceRemoved(current.HResult))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Flushes the D3D11 immediate context while holding <see cref="ContextLock"/>.
+    /// </summary>
+    public void FlushContext()
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        lock (ContextLock)
+        {
+            Context.Flush();
+        }
+    }
 
     /// <summary>
     /// Creates a cross-process shared BGRA8 render-target + shader-resource texture suitable for Direct2D drawing
@@ -208,8 +243,11 @@ public sealed class VrD3D11Device : IDisposable
             BindFlags = BindFlags.ShaderResource,
             MiscFlags = ResourceOptionFlags.Shared,
         });
-        Context.UpdateSubresource(bgraPixels, texture, 0, (uint)(width * 4));
-        Context.Flush();
+        lock (ContextLock)
+        {
+            Context.UpdateSubresource(bgraPixels, texture, 0, (uint)(width * 4));
+            Context.Flush();
+        }
         return new D2DTextureHandle(texture, ownsTexture: true);
     }
 
@@ -233,21 +271,24 @@ public sealed class VrD3D11Device : IDisposable
         description.SampleDescription = new SampleDescription(1, 0);
 
         using var staging = Device.CreateTexture2D(description);
-        Context.CopyResource(staging, texture);
-        var mapped = Context.Map(staging, 0, MapMode.Read, Vortice.Direct3D11.MapFlags.None);
-        try
+        lock (ContextLock)
         {
-            var bytes = new byte[width * height * 4];
-            int rowBytes = width * 4;
-            for (int row = 0; row < height; row++)
+            Context.CopyResource(staging, texture);
+            var mapped = Context.Map(staging, 0, MapMode.Read, Vortice.Direct3D11.MapFlags.None);
+            try
             {
-                Marshal.Copy(mapped.DataPointer + row * (int)mapped.RowPitch, bytes, row * rowBytes, rowBytes);
+                var bytes = new byte[width * height * 4];
+                int rowBytes = width * 4;
+                for (int row = 0; row < height; row++)
+                {
+                    Marshal.Copy(mapped.DataPointer + row * (int)mapped.RowPitch, bytes, row * rowBytes, rowBytes);
+                }
+                return bytes;
             }
-            return bytes;
-        }
-        finally
-        {
-            Context.Unmap(staging, 0);
+            finally
+            {
+                Context.Unmap(staging, 0);
+            }
         }
     }
 
@@ -262,9 +303,12 @@ public sealed class VrD3D11Device : IDisposable
         D2DDevice.Dispose();
         D2DFactory.Dispose();
         DxgiDevice.Dispose();
-        Context.ClearState();
-        Context.Flush();
-        Context.Dispose();
+        lock (ContextLock)
+        {
+            Context.ClearState();
+            Context.Flush();
+            Context.Dispose();
+        }
         Device.Dispose();
     }
 }

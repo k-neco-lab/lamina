@@ -42,6 +42,8 @@ public sealed class SpatialHitArbiter
 
     private readonly IOverlayRaycaster raycaster;
     private readonly Dictionary<int, PointerArbitrationState> pointers = new();
+    private readonly List<SpatialHit> directScratch = new(16);
+    private readonly List<SpatialHit> seamScratch = new(16);
 
     public SpatialHitArbiter(IOverlayRaycaster? raycaster = null)
     {
@@ -155,8 +157,8 @@ public sealed class SpatialHitArbiter
     {
         ArgumentNullException.ThrowIfNull(targets);
 
-        List<SpatialHit>? direct = null;
-        List<SpatialHit>? seam = null;
+        directScratch.Clear();
+        seamScratch.Clear();
 
         for (int i = 0; i < targets.Count; i++)
         {
@@ -168,8 +170,7 @@ public sealed class SpatialHitArbiter
 
             if (raycaster.TryIntersect(ray, target, out var directHit))
             {
-                direct ??= new List<SpatialHit>();
-                direct.Add(new SpatialHit(
+                directScratch.Add(new SpatialHit(
                     target.PanelId,
                     directHit.Uv,
                     directHit.Distance,
@@ -182,8 +183,7 @@ public sealed class SpatialHitArbiter
                      SeamMarginMeters > 0f &&
                      raycaster.TryIntersectSeam(ray, target, SeamMarginMeters, out var seamHit))
             {
-                seam ??= new List<SpatialHit>();
-                seam.Add(new SpatialHit(
+                seamScratch.Add(new SpatialHit(
                     target.PanelId,
                     seamHit.Uv,
                     seamHit.Distance,
@@ -194,13 +194,16 @@ public sealed class SpatialHitArbiter
             }
         }
 
-        var bestDirect = direct is not null ? SelectBest(direct, CoplanarToleranceMeters) : null;
-        if (seam is null)
+        var bestDirect = directScratch.Count > 0 ? SelectBest(directScratch, CoplanarToleranceMeters) : null;
+        if (seamScratch.Count == 0)
         {
+            directScratch.Clear();
             return bestDirect;
         }
 
-        var bestSeam = SelectBest(seam, CoplanarToleranceMeters);
+        var bestSeam = SelectBest(seamScratch, CoplanarToleranceMeters);
+        directScratch.Clear();
+        seamScratch.Clear();
         if (bestSeam is not { } seamCandidate)
         {
             return bestDirect;

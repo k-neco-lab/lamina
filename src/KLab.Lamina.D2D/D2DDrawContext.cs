@@ -38,7 +38,8 @@ public sealed class D2DDrawContext : IDrawContext, IDisposable
     private readonly Dictionary<VectorPath, LinkedListNode<GeometryEntry>> geometries = new(ReferenceEqualityComparer.Instance);
     private readonly LinkedList<GeometryEntry> geometryLru = new();
     private readonly ConditionalWeakTable<ID3D11Texture2D, ID2D1Bitmap1> imageBitmaps = new();
-    private readonly Dictionary<ID3D11Texture2D, ID2D1Bitmap1> targetBitmaps = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<ID3D11Texture2D, CachedTarget> targetBitmaps = new(ReferenceEqualityComparer.Instance);
+    private readonly GradientStop[] gradientStops = new GradientStop[2];
     private readonly Stack<Matrix3x2> transforms = new();
     private readonly Stack<ScopeKind> scopes = new();
     private ID3D11Texture2D? activeTargetTexture;
@@ -53,6 +54,12 @@ public sealed class D2DDrawContext : IDrawContext, IDisposable
 
     private readonly record struct BrushEntry(uint ColorKey, ID2D1SolidColorBrush Brush);
     private readonly record struct GeometryEntry(VectorPath Path, ID2D1PathGeometry Geometry);
+    private readonly record struct CachedTarget(
+        ID2D1Bitmap1 Bitmap,
+        nint NativePointer,
+        uint Width,
+        uint Height,
+        Format Format);
 
     public D2DDrawContext(
         VrD3D11Device d3d,
@@ -110,8 +117,24 @@ public sealed class D2DDrawContext : IDrawContext, IDisposable
             throw new InvalidOperationException("BeginFrame called while a frame is already active.");
         }
 
-        if (!targetBitmaps.TryGetValue(target, out var targetBitmap))
+        var desc = target.Description;
+        ID2D1Bitmap1 targetBitmap;
+        if (targetBitmaps.TryGetValue(target, out var cached) &&
+            cached.NativePointer == target.NativePointer &&
+            cached.Width == desc.Width &&
+            cached.Height == desc.Height &&
+            cached.Format == desc.Format)
         {
+            targetBitmap = cached.Bitmap;
+        }
+        else
+        {
+            if (cached.Bitmap is not null)
+            {
+                cached.Bitmap.Dispose();
+                targetBitmaps.Remove(target);
+            }
+
             using var surface = target.QueryInterface<IDXGISurface>();
             targetBitmap = context.CreateBitmapFromDxgiSurface(
                 surface,
@@ -120,7 +143,7 @@ public sealed class D2DDrawContext : IDrawContext, IDisposable
                     Dpi,
                     Dpi,
                     BitmapOptions.Target | BitmapOptions.CannotDraw));
-            targetBitmaps[target] = targetBitmap;
+            targetBitmaps[target] = new CachedTarget(targetBitmap, target.NativePointer, desc.Width, desc.Height, desc.Format);
         }
 
         activeTargetTexture = target;
@@ -149,7 +172,7 @@ public sealed class D2DDrawContext : IDrawContext, IDisposable
         var result = context.EndDraw();
         context.Target = null;
         activeTargetTexture = null;
-        d3d.Context.Flush();
+        d3d.FlushContext();
         return !result.Failure || result.Code != Vortice.DXGI.ResultCode.DeviceRemoved.Code;
     }
 
@@ -166,7 +189,7 @@ public sealed class D2DDrawContext : IDrawContext, IDisposable
         {
             throw new InvalidOperationException("Cannot release the active target cache while drawing.");
         }
-        if (!targetBitmaps.Remove(target, out var bitmap))
+        if (!targetBitmaps.Remove(target, out var cached))
         {
             return false;
         }
@@ -175,7 +198,7 @@ public sealed class D2DDrawContext : IDrawContext, IDisposable
             context.Target = null;
             activeTargetTexture = null;
         }
-        bitmap.Dispose();
+        cached.Bitmap.Dispose();
         return true;
     }
 
@@ -190,9 +213,9 @@ public sealed class D2DDrawContext : IDrawContext, IDisposable
         }
         context.Target = null;
         activeTargetTexture = null;
-        foreach (var bitmap in targetBitmaps.Values)
+        foreach (var cached in targetBitmaps.Values)
         {
-            bitmap.Dispose();
+            cached.Bitmap.Dispose();
         }
         targetBitmaps.Clear();
     }
@@ -225,12 +248,9 @@ public sealed class D2DDrawContext : IDrawContext, IDisposable
             FillRoundedRect(rect, radius, topColor);
             return;
         }
-        var stops = new[]
-        {
-            new GradientStop(0f, ToColor4(topColor)),
-            new GradientStop(1f, ToColor4(bottomColor)),
-        };
-        using var stopCollection = context.CreateGradientStopCollection(stops);
+        gradientStops[0] = new GradientStop(0f, ToColor4(topColor));
+        gradientStops[1] = new GradientStop(1f, ToColor4(bottomColor));
+        using var stopCollection = context.CreateGradientStopCollection(gradientStops);
         var props = new LinearGradientBrushProperties(
             new Vector2(rect.X, rect.Y),
             new Vector2(rect.X, rect.Bottom));
@@ -360,9 +380,9 @@ public sealed class D2DDrawContext : IDrawContext, IDisposable
         disposed = true;
         context.Target = null;
         activeTargetTexture = null;
-        foreach (var bitmap in targetBitmaps.Values)
+        foreach (var cached in targetBitmaps.Values)
         {
-            bitmap.Dispose();
+            cached.Bitmap.Dispose();
         }
         targetBitmaps.Clear();
 

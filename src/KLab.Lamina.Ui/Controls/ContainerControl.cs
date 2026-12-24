@@ -54,11 +54,28 @@ public abstract class ContainerControl : Control
         child.Attach(null, null);
     }
 
+    public override Control? HitTest(Vector2 point)
+    {
+        if (!Visible || !Bounds.Contains(point))
+        {
+            return null;
+        }
+        var local = point - Bounds.Origin - ChildOrigin;
+        for (int i = children.Count - 1; i >= 0; i--)
+        {
+            if (children[i].HitTest(local) is { } hit)
+            {
+                return hit;
+            }
+        }
+        return IsInteractive && IsEnabled ? this : null;
+    }
+
     protected void RenderChildren(IDrawContext context)
     {
-        foreach (var child in children)
+        for (int i = 0; i < children.Count; i++)
         {
-            child.Render(context);
+            children[i].Render(context);
         }
     }
 

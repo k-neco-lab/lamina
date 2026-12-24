@@ -35,6 +35,7 @@ public sealed class UiRoot : IVrPanelInputSink
     private readonly Dictionary<int, Control> _hoveredByPointer = new();
     private readonly Dictionary<int, PointerCaptureState> _capturedByPointer = new();
     private readonly Dictionary<int, Vector2> _lastPointerPosition = new();
+    private readonly List<int> pointerIdScratch = new(4);
     private Theme theme;
     private Vector2 size;
     private double time;
@@ -290,15 +291,23 @@ public sealed class UiRoot : IVrPanelInputSink
 
     public void CancelAllPointers()
     {
-        var activeIds = new HashSet<int>(_capturedByPointer.Keys);
+        pointerIdScratch.Clear();
+        foreach (int id in _capturedByPointer.Keys)
+        {
+            pointerIdScratch.Add(id);
+        }
         foreach (int id in _hoveredByPointer.Keys)
         {
-            activeIds.Add(id);
+            if (!pointerIdScratch.Contains(id))
+            {
+                pointerIdScratch.Add(id);
+            }
         }
-        foreach (int id in activeIds)
+        for (int i = 0; i < pointerIdScratch.Count; i++)
         {
-            PointerCancel(id);
+            PointerCancel(pointerIdScratch[i]);
         }
+        pointerIdScratch.Clear();
     }
 
     public void Scroll(int pointerId, Vector2 position, Vector2 delta)
@@ -324,39 +333,32 @@ public sealed class UiRoot : IVrPanelInputSink
 
         tickers.Remove(control);
 
-        List<int>? staleCaptures = null;
+        pointerIdScratch.Clear();
         foreach (var (pid, cap) in _capturedByPointer)
         {
             if (ReferenceEquals(cap.Target, control))
             {
-                staleCaptures ??= new List<int>();
-                staleCaptures.Add(pid);
+                pointerIdScratch.Add(pid);
             }
         }
-        if (staleCaptures is not null)
+        for (int i = 0; i < pointerIdScratch.Count; i++)
         {
-            foreach (int pid in staleCaptures)
-            {
-                _capturedByPointer.Remove(pid);
-            }
+            _capturedByPointer.Remove(pointerIdScratch[i]);
         }
 
-        List<int>? staleHovers = null;
+        pointerIdScratch.Clear();
         foreach (var (pid, hov) in _hoveredByPointer)
         {
             if (ReferenceEquals(hov, control))
             {
-                staleHovers ??= new List<int>();
-                staleHovers.Add(pid);
+                pointerIdScratch.Add(pid);
             }
         }
-        if (staleHovers is not null)
+        for (int i = 0; i < pointerIdScratch.Count; i++)
         {
-            foreach (int pid in staleHovers)
-            {
-                _hoveredByPointer.Remove(pid);
-            }
+            _hoveredByPointer.Remove(pointerIdScratch[i]);
         }
+        pointerIdScratch.Clear();
 
         control.ClearPointerStates();
     }

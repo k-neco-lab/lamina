@@ -22,6 +22,8 @@ public interface IVrOverlayDriver
     EVROverlayError SetOverlayWidthInMeters(ulong handle, float widthMeters);
     EVROverlayError SetOverlayCurvature(ulong handle, float curvature);
     EVROverlayError SetOverlayTransformAbsolute(ulong handle, ETrackingUniverseOrigin origin, in HmdMatrix34_t transform);
+    EVROverlayError SetOverlayTransformTrackedDeviceRelative(ulong handle, uint deviceIndex, in HmdMatrix34_t transform) =>
+        EVROverlayError.RequestFailed;
     EVROverlayError SetOverlayMouseScale(ulong handle, in HmdVector2_t scale);
     EVROverlayError SetOverlayTexelAspect(ulong handle, float aspect);
     EVROverlayError SetOverlayTextureBounds(ulong handle, in VRTextureBounds_t bounds);
@@ -104,6 +106,18 @@ public sealed class OpenVrOverlayDriver : IVrOverlayDriver
         return overlay.SetOverlayTransformAbsolute(handle, origin, ref copy);
     }
 
+    public EVROverlayError SetOverlayTransformTrackedDeviceRelative(ulong handle, uint deviceIndex, in HmdMatrix34_t transform)
+    {
+        var overlay = overlayProvider();
+        if (overlay is null)
+        {
+            return EVROverlayError.RequestFailed;
+        }
+
+        var copy = transform;
+        return overlay.SetOverlayTransformTrackedDeviceRelative(handle, deviceIndex, ref copy);
+    }
+
     public EVROverlayError SetOverlayMouseScale(ulong handle, in HmdVector2_t scale)
     {
         var overlay = overlayProvider();
@@ -176,6 +190,8 @@ public sealed class VrOverlayBackend : IDisposable
         public ulong Handle;
         public bool Visible;
         public bool PoseSubmitted;
+        public bool TrackedDeviceRelative;
+        public uint TrackedDeviceIndex = uint.MaxValue;
         public Matrix4x4 Pose = Matrix4x4.Identity;
         public float WidthMeters = float.NaN;
         public float Alpha = float.NaN;
@@ -183,7 +199,14 @@ public sealed class VrOverlayBackend : IDisposable
         public uint SortOrder = uint.MaxValue;
         public int PixelWidth;
         public int PixelHeight;
+        public float ContentAspect = float.NaN;
+        public float SubmittedTexelAspect = 1f;
+        public float CropUMin;
+        public float CropUMax = 1f;
+        public float CropVMin;
+        public float CropVMax = 1f;
         public nint NativeTexture;
+        public EColorSpace ColorSpace = EColorSpace.Gamma;
         public bool TextureNeedsResubmitAfterHide;
     }
 
@@ -256,17 +279,56 @@ public sealed class VrOverlayBackend : IDisposable
         return handle;
     }
 
+    /// <summary>
+    /// Computes the OpenVR <c>SetOverlayTexelAspect</c> value that preserves <paramref name="contentAspect"/>
+    /// (physical width / height) for a texture of <paramref name="pixelWidth"/> x <paramref name="pixelHeight"/>.
+    /// Clamped to <c>[0.05, 20.0]</c>; returns <c>1.0</c> when inputs are invalid.
+    /// </summary>
+    public static float ComputeTexelAspect(float contentAspect, int pixelWidth, int pixelHeight)
+    {
+        if (!float.IsFinite(contentAspect) || contentAspect <= 1e-4f || pixelWidth <= 0 || pixelHeight <= 0)
+        {
+            return 1f;
+        }
+
+        return Math.Clamp(contentAspect * pixelHeight / pixelWidth, 0.05f, 20f);
+    }
+
     public void SetTransform(string panelId, in Matrix4x4 worldPose)
     {
         var slot = RequireSlot(panelId);
-        if (slot.PoseSubmitted && slot.Pose == worldPose)
+        if (!slot.TrackedDeviceRelative && slot.PoseSubmitted && slot.Pose == worldPose)
         {
             return;
         }
 
         var vrPose = SpatialPoseMath.ToOpenVr(worldPose);
         Check(driver.SetOverlayTransformAbsolute(slot.Handle, trackingOrigin, vrPose), nameof(driver.SetOverlayTransformAbsolute), panelId);
+        slot.TrackedDeviceRelative = false;
+        slot.TrackedDeviceIndex = uint.MaxValue;
         slot.Pose = worldPose;
+        slot.PoseSubmitted = true;
+    }
+
+    public void SetTransformTrackedDeviceRelative(string panelId, uint deviceIndex, in Matrix4x4 relativePose)
+    {
+        var slot = RequireSlot(panelId);
+        if (slot.TrackedDeviceRelative &&
+            slot.PoseSubmitted &&
+            slot.TrackedDeviceIndex == deviceIndex &&
+            slot.Pose == relativePose)
+        {
+            return;
+        }
+
+        var vrPose = SpatialPoseMath.ToOpenVr(relativePose);
+        Check(
+            driver.SetOverlayTransformTrackedDeviceRelative(slot.Handle, deviceIndex, vrPose),
+            nameof(driver.SetOverlayTransformTrackedDeviceRelative),
+            panelId);
+        slot.TrackedDeviceRelative = true;
+        slot.TrackedDeviceIndex = deviceIndex;
+        slot.Pose = relativePose;
         slot.PoseSubmitted = true;
     }
 
@@ -332,6 +394,66 @@ public sealed class VrOverlayBackend : IDisposable
         Check(driver.SetOverlayMouseScale(slot.Handle, scale), nameof(driver.SetOverlayMouseScale), panelId);
         slot.PixelWidth = pixelWidth;
         slot.PixelHeight = pixelHeight;
+        ApplyTexelAspect(slot, panelId);
+    }
+
+    /// <summary>
+    /// Locks the rendered physical aspect ratio (<c>width / height</c>) via <c>SetOverlayTexelAspect</c> so
+    /// downsampled or placeholder textures always match their raycast hit box.
+    /// </summary>
+    public void SetContentAspect(string panelId, float contentAspect)
+    {
+        var slot = RequireSlot(panelId);
+        if (!float.IsFinite(contentAspect) || contentAspect <= 1e-4f)
+        {
+            return;
+        }
+
+        if (float.IsFinite(slot.ContentAspect) && MathF.Abs(slot.ContentAspect - contentAspect) < 1e-4f)
+        {
+            return;
+        }
+
+        slot.ContentAspect = contentAspect;
+        ApplyTexelAspect(slot, panelId);
+    }
+
+    /// <summary>
+    /// Sets normalized UV texture bounds (<c>SetOverlayTextureBounds</c>) with clamping and deduplication.
+    /// </summary>
+    public void SetTextureBounds(string panelId, float uMin, float uMax, float vMin, float vMax)
+    {
+        var slot = RequireSlot(panelId);
+        uMin = Math.Clamp(uMin, 0f, 1f);
+        uMax = Math.Clamp(uMax, uMin, 1f);
+        vMin = Math.Clamp(vMin, 0f, 1f);
+        vMax = Math.Clamp(vMax, vMin, 1f);
+        if (MathF.Abs(slot.CropUMin - uMin) < 1e-5f &&
+            MathF.Abs(slot.CropUMax - uMax) < 1e-5f &&
+            MathF.Abs(slot.CropVMin - vMin) < 1e-5f &&
+            MathF.Abs(slot.CropVMax - vMax) < 1e-5f)
+        {
+            return;
+        }
+
+        var bounds = new VRTextureBounds_t { uMin = uMin, uMax = uMax, vMin = vMin, vMax = vMax };
+        Check(driver.SetOverlayTextureBounds(slot.Handle, bounds), nameof(driver.SetOverlayTextureBounds), panelId);
+        slot.CropUMin = uMin;
+        slot.CropUMax = uMax;
+        slot.CropVMin = vMin;
+        slot.CropVMax = vMax;
+    }
+
+    private void ApplyTexelAspect(OverlaySlot slot, string panelId)
+    {
+        float texelAspect = ComputeTexelAspect(slot.ContentAspect, slot.PixelWidth, slot.PixelHeight);
+        if (MathF.Abs(slot.SubmittedTexelAspect - texelAspect) < 1e-4f)
+        {
+            return;
+        }
+
+        Check(driver.SetOverlayTexelAspect(slot.Handle, texelAspect), nameof(driver.SetOverlayTexelAspect), panelId);
+        slot.SubmittedTexelAspect = texelAspect;
     }
 
     public void SetVisible(string panelId, bool visible)
@@ -354,7 +476,7 @@ public sealed class VrOverlayBackend : IDisposable
 
         if (slot.TextureNeedsResubmitAfterHide && slot.NativeTexture != 0)
         {
-            var texture = CreateDirectXTexture(slot.NativeTexture);
+            var texture = CreateDirectXTexture(slot.NativeTexture, slot.ColorSpace);
             Check(driver.SetOverlayTexture(slot.Handle, texture), nameof(driver.SetOverlayTexture), panelId);
             slot.TextureNeedsResubmitAfterHide = false;
         }
@@ -362,11 +484,17 @@ public sealed class VrOverlayBackend : IDisposable
 
     /// <summary>
     /// Submits a D3D11 shared texture pointer (<c>ID3D11Texture2D*</c>) to SteamVR via <c>SetOverlayTexture</c>.
+    /// Pass <paramref name="forceSubmit"/> = <c>true</c> when updating a reused texture handle in place.
     /// </summary>
-    public void SubmitD3D11Texture(string panelId, nint nativeTexturePointer, EColorSpace colorSpace = EColorSpace.Gamma)
+    public void SubmitD3D11Texture(
+        string panelId,
+        nint nativeTexturePointer,
+        EColorSpace colorSpace = EColorSpace.Gamma,
+        bool forceSubmit = false)
     {
         var slot = RequireSlot(panelId);
-        if (nativeTexturePointer == 0 || slot.NativeTexture == nativeTexturePointer)
+        if (nativeTexturePointer == 0 ||
+            (!forceSubmit && slot.NativeTexture == nativeTexturePointer && slot.ColorSpace == colorSpace))
         {
             return;
         }
@@ -374,6 +502,7 @@ public sealed class VrOverlayBackend : IDisposable
         var texture = CreateDirectXTexture(nativeTexturePointer, colorSpace);
         Check(driver.SetOverlayTexture(slot.Handle, texture), nameof(driver.SetOverlayTexture), panelId);
         slot.NativeTexture = nativeTexturePointer;
+        slot.ColorSpace = colorSpace;
         slot.TextureNeedsResubmitAfterHide = false;
     }
 

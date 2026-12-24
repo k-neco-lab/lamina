@@ -9,6 +9,7 @@ public sealed class ListView : ContainerControl
 {
     private readonly Dictionary<int, Control> realized = new();
     private readonly Dictionary<int, double> lastDragTimes = new();
+    private readonly List<int> staleKeysScratch = new();
     private int itemCount;
     private float itemHeight = 32;
     private (int First, int Last) range = (0, -1);
@@ -58,10 +59,16 @@ public sealed class ListView : ContainerControl
     // Drops every realized row; they are rebuilt on the next layout (data changed).
     public void Reset()
     {
-        foreach (int index in realized.Keys.ToList())
+        staleKeysScratch.Clear();
+        foreach (int index in realized.Keys)
         {
-            Drop(index);
+            staleKeysScratch.Add(index);
         }
+        for (int i = 0; i < staleKeysScratch.Count; i++)
+        {
+            Drop(staleKeysScratch[i]);
+        }
+        staleKeysScratch.Clear();
         InvalidateLayout();
     }
 
@@ -118,10 +125,19 @@ public sealed class ListView : ContainerControl
     {
         Scroll.SetExtent(size.Y, ItemCount * ItemHeight);
         range = ComputeRange(size.Y);
-        foreach (int stale in realized.Keys.Where(i => i < range.First || i > range.Last).ToList())
+        staleKeysScratch.Clear();
+        foreach (int index in realized.Keys)
         {
-            Drop(stale);
+            if (index < range.First || index > range.Last)
+            {
+                staleKeysScratch.Add(index);
+            }
         }
+        for (int i = 0; i < staleKeysScratch.Count; i++)
+        {
+            Drop(staleKeysScratch[i]);
+        }
+        staleKeysScratch.Clear();
         for (int i = range.First; i <= range.Last; i++)
         {
             if (!realized.TryGetValue(i, out var row))

@@ -4,6 +4,25 @@ All notable changes to **Lamina** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-24
+
+### Added
+- **D3D11 Shared Device Concurrency & Device-Lost Helpers** (`KLab.Lamina.D2D`):
+  - Added `VrD3D11Device.ContextLock` (leaf lock serializing multi-call D3D11 `ImmediateContext` sequences across threads), `VrD3D11Device.FlushContext()`, and `VrD3D11Device.IsDeviceRemoved(Exception?)`.
+  - Guarded `CreateImageTexture`, `ReadPixelsBgra`, `Dispose`, and `D2DDrawContext.EndFrame()` flush with `ContextLock`.
+- **OpenVR Overlay TexelAspect, Crop, Tracked-Device-Relative & Force-Submit** (`KLab.Lamina`):
+  - Added `VrOverlayBackend.ComputeTexelAspect(contentAspect, pixelWidth, pixelHeight)` and `SetContentAspect` with automatic `SetOverlayTexelAspect` synchronization on pixel-size or aspect changes.
+  - Added `VrOverlayBackend.SetTextureBounds`, `SetTransformTrackedDeviceRelative` (and `IVrOverlayDriver.SetOverlayTransformTrackedDeviceRelative`), and `SubmitD3D11Texture(..., forceSubmit: true)` while preserving `EColorSpace` across hide/show re-submission.
+- **Per-Hand Modal-Block Action-Set Router & Override Cache** (`KLab.Lamina`):
+  - Added `VrModalActionSetRouter` with pre-allocated 4-slot `(captureLeft, captureRight)` `VRActiveActionSet_t[]` arrays (`DefaultModalBlockPriority = 0x01000002`, per-hand `ulRestrictedToDevice` isolation, zero 90 Hz allocation) and `ValidateModalBlockPaths` enforcing no `*_touch`, `skeleton_*`, or `/pose/*` bindings in modal-block sets.
+  - Added `VrOverrideAvailabilityCache` (5 s throttled + event-invalidated cache for `steamvr.globalActionSetPriority`).
+
+### Changed
+- **ABA-Safe D2D Target Bitmap Cache** (`KLab.Lamina.D2D`):
+  - `D2DDrawContext.BeginFrame` now validates cached target bitmaps against `(NativePointer, Width, Height, Format)` before reuse and reuses a pre-allocated `GradientStop[2]` buffer in `FillLinearGradientRoundedRect`.
+- **90 Hz Hot-Path Zero Managed Allocation** (`KLab.Lamina`, `KLab.Lamina.Ui`):
+  - Eliminated per-frame managed allocations in `SpatialHitArbiter.ResolveRay`, `VrOverlaySceneCoordinator.ResolveAttachedPoses`, `Control.HitTest` / `ContainerControl.HitTest` (removed LINQ `Children.Reverse()`), `Stack`, `Grid`, `ListView`, and `UiRoot.CancelAllPointers` / `DetachSubtree`.
+
 ## [0.2.1] - 2026-12-24
 
 ### Added

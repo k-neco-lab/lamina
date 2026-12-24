@@ -25,7 +25,7 @@ Lamina is organized into four focused NuGet packages with strict one-way layerin
 | Package | Target Framework | Purpose |
 | --- | --- | --- |
 | `KLab.Lamina.Abstractions` | `net10.0` | UI-engine-agnostic overlay surface contracts (`IVrOverlayFrameSurface`), multi-pointer input sink (`IVrPanelInputSink`), immutable pointer events (`VrPointerEvent`), and cross-panel routing (`MultiPointerPanelRouter`). |
-| `KLab.Lamina` | `net10.0` | SteamVR / OpenVR overlay host (`VrOverlayBackend`, `OpenVrOverlayDriver`), 3D spatial pose math (`SpatialPoseMath`, `OverlayNodePose`), deterministic dual-hand ray arbitration (`SpatialHitArbiter`), action-set grace tracking (`VrHandActionTracker`), and per-frame coordination (`VrOverlaySceneCoordinator`). Bundles `OpenVRBindings.dll`. |
+| `KLab.Lamina` | `net10.0` | SteamVR / OpenVR overlay host (`VrOverlayBackend`, `OpenVrOverlayDriver`), 3D spatial pose math (`SpatialPoseMath`, `OverlayNodePose`), deterministic dual-hand ray arbitration (`SpatialHitArbiter`), action-set grace tracking (`VrHandActionTracker`), per-hand modal-block action-set routing & safety validation (`VrModalActionSetRouter`, `VrOverrideAvailabilityCache`), and per-frame coordination (`VrOverlaySceneCoordinator`). Bundles `OpenVRBindings.dll`. |
 | `KLab.Lamina.Ui` | `net10.0` | Retained-mode UI control tree (`UiRoot`, `Panel`, `Stack`, `Grid`, `Button`, `Toggle`, `Slider`, `ScrollView`, `ListView`, `TextBlock`, `Icon`, `Thumbnail`), v2.1 `Theme` / `ThemeService`, vector icons, animations, per-pointer hover/capture state, and VR click-slop tolerance. |
 | `KLab.Lamina.D2D` | `net10.0-windows10.0.19041.0` | Zero-copy Direct3D 11 / Direct2D 1 / DirectWrite renderer (`VrD3D11Device`, `D2DDrawContext`, `TextLayoutCache`) and double-buffered shared-texture swap chain (`SharedTextureSwapChain`, `D2DPanelSurfaceHost`). |
 
@@ -42,7 +42,9 @@ KLab.Lamina.D2D ──► KLab.Lamina.Ui ──► KLab.Lamina.Abstractions ◄�
 - **Native Dual-Hand Multi-Pointer Routing**: Left and right controllers maintain isolated hover, press, drag, and capture state (`PointerId`) both across panels (`MultiPointerPanelRouter`) and within a single panel (`UiRoot`), with 28 px VR click-slop tolerance.
 - **Deterministic Spatial Hit Arbitration**: `SpatialHitArbiter` resolves overlapping overlays using a 2.5 cm coplanar depth band (`SortOrder` tie-breaking) and a 6 mm foreground seam guard to prevent accidental ray click-through.
 - **Transient Action-Set Grace Window**: `VrHandActionTracker` absorbs short (3-tick) action-binding dropouts during SteamVR action-set switches without releasing held triggers or drags.
-- **Zero-Copy Shared-Texture Double Buffering**: `SharedTextureSwapChain` renders Direct2D directly onto `IDXGISurface` backed by `D3D11` shared textures (`BGRA8`, premultiplied alpha), skips GPU draw calls on clean frames, and defers retirement of resized buffers by one frame.
+- **Per-Hand Modal-Block Action-Set Routing**: `VrModalActionSetRouter` pre-allocates the 4-slot `(left, right)` `VRActiveActionSet_t[]` table for zero-allocation 90 Hz `UpdateActionState` calls with per-hand `ulRestrictedToDevice` isolation, provides `ValidateModalBlockPaths` to ensure modal-block action sets never hijack `*_touch`, `skeleton_*`, or `/pose/*` channels, and pairs with `VrOverrideAvailabilityCache` to throttle `steamvr.globalActionSetPriority` queries.
+- **Zero-Copy Shared-Texture Double Buffering & Context Concurrency**: `VrD3D11Device` exposes a leaf `ContextLock` + `FlushContext()` to serialize multi-call D3D11 immediate-context operations across threads; `D2DDrawContext` validates cached target bitmaps against `(NativePointer, Width, Height, Format)`; `SharedTextureSwapChain` renders Direct2D directly onto `IDXGISurface` backed by `D3D11` shared textures (`BGRA8`, premultiplied alpha), skips GPU draw calls on clean frames, and defers retirement of resized buffers for at least 3 frames.
+- **90 Hz Zero-Allocation Hot Paths**: `SpatialHitArbiter.ResolveRay`, `VrOverlaySceneCoordinator.ResolveAttachedPoses`, `Control.HitTest`, `Stack`, `Grid`, `ListView`, and `D2DDrawContext.FillLinearGradientRoundedRect` reuse internal scratch buffers for steady-state zero managed allocation.
 - **Capture-Safe Panel Updates**: `D2DPanelSurfaceHost` queues `SetContent` and `Resize` requests while any pointer holds active capture and flushes them seamlessly on release.
 
 ---
@@ -87,10 +89,10 @@ Then reference the packages you need in your `.csproj`:
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="KLab.Lamina.Abstractions" Version="0.2.0" />
-  <PackageReference Include="KLab.Lamina" Version="0.2.0" />
-  <PackageReference Include="KLab.Lamina.Ui" Version="0.2.0" />
-  <PackageReference Include="KLab.Lamina.D2D" Version="0.2.0" />
+  <PackageReference Include="KLab.Lamina.Abstractions" Version="0.3.0" />
+  <PackageReference Include="KLab.Lamina" Version="0.3.0" />
+  <PackageReference Include="KLab.Lamina.Ui" Version="0.3.0" />
+  <PackageReference Include="KLab.Lamina.D2D" Version="0.3.0" />
 </ItemGroup>
 ```
 
