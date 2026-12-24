@@ -7,19 +7,27 @@ namespace KLab.Lamina.D2D;
 /// <summary>
 /// Double-buffered cross-process shared D3D11 texture swap chain for VR overlay panels.
 /// Drawing targets <see cref="BackTexture"/>; after GPU flush, <see cref="Swap"/> atomically promotes it to
-/// <see cref="FrontTexture"/> while deferring disposal of resized textures until <see cref="RetireDeferred"/>.
+/// <see cref="FrontTexture"/> while deferring disposal of resized textures for at least
+/// <see cref="DefaultDeferredRetirementFrames"/> subsequent frames via <see cref="RetireDeferred"/>.
 /// </summary>
 public sealed class SharedTextureSwapChain : IDisposable
 {
+    public const int DefaultDeferredRetirementFrames = 3;
+
     private readonly VrD3D11Device device;
+    private readonly DeferredDisposalQueue<ID3D11Texture2D> retiredTextures;
     private ID3D11Texture2D frontTexture;
     private ID3D11Texture2D backTexture;
-    private ID3D11Texture2D? retiredTexture;
     private nint frontSharedHandle;
     private nint backSharedHandle;
     private bool disposed;
 
     public SharedTextureSwapChain(VrD3D11Device device, int width, int height)
+        : this(device, width, height, DefaultDeferredRetirementFrames)
+    {
+    }
+
+    public SharedTextureSwapChain(VrD3D11Device device, int width, int height, int deferredRetirementFrames)
     {
         ArgumentNullException.ThrowIfNull(device);
         if (width <= 0)
@@ -30,8 +38,15 @@ public sealed class SharedTextureSwapChain : IDisposable
         {
             throw new ArgumentOutOfRangeException(nameof(height), "Height must be positive.");
         }
+        if (deferredRetirementFrames < DefaultDeferredRetirementFrames)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(deferredRetirementFrames),
+                $"Deferred retirement frames must be at least {DefaultDeferredRetirementFrames}.");
+        }
 
         this.device = device;
+        retiredTextures = new DeferredDisposalQueue<ID3D11Texture2D>(deferredRetirementFrames);
         Width = width;
         Height = height;
         frontTexture = device.CreateSharedPanelTexture(width, height);
@@ -51,7 +66,9 @@ public sealed class SharedTextureSwapChain : IDisposable
     public int Width { get; private set; }
     public int Height { get; private set; }
     public long SwapCount { get; private set; }
-    public bool HasDeferredRetirement => retiredTexture is not null;
+    public int DeferredRetirementFrames => retiredTextures.DeferredFrames;
+    public int DeferredRetirementCount => retiredTextures.Count;
+    public bool HasDeferredRetirement => retiredTextures.HasPending;
 
     public ID3D11Texture2D FrontTexture
     {
@@ -103,8 +120,8 @@ public sealed class SharedTextureSwapChain : IDisposable
     }
 
     /// <summary>
-    /// Recreates both shared textures at the new size. The previous front texture is moved to deferred retirement
-    /// so external compositors reading it finish safely before it is released on the next frame.
+    /// Recreates both shared textures at the new size. The previous shared textures are queued for deferred retirement
+    /// so external compositors sampling them finish safely across at least <see cref="DeferredRetirementFrames"/> frames.
     /// </summary>
     public bool Resize(int width, int height)
     {
@@ -139,9 +156,8 @@ public sealed class SharedTextureSwapChain : IDisposable
             throw;
         }
 
-        retiredTexture?.Dispose();
-        retiredTexture = frontTexture;
-        backTexture.Dispose();
+        retiredTextures.Enqueue(frontTexture);
+        retiredTextures.Enqueue(backTexture);
 
         frontTexture = nextFront;
         backTexture = nextBack;
@@ -153,15 +169,17 @@ public sealed class SharedTextureSwapChain : IDisposable
     }
 
     /// <summary>
-    /// Releases any previously retired front texture from an earlier resize.
+    /// Advances the deferred-retirement frame counter by one frame and disposes any retired textures
+    /// that have waited at least <see cref="DeferredRetirementFrames"/> frames.
     /// </summary>
     public void RetireDeferred()
     {
-        if (retiredTexture is not null)
+        if (disposed)
         {
-            retiredTexture.Dispose();
-            retiredTexture = null;
+            return;
         }
+
+        retiredTextures.AdvanceFrame();
     }
 
     public void Dispose()
@@ -171,8 +189,7 @@ public sealed class SharedTextureSwapChain : IDisposable
             return;
         }
         disposed = true;
-        retiredTexture?.Dispose();
-        retiredTexture = null;
+        retiredTextures.Dispose();
         frontTexture.Dispose();
         backTexture.Dispose();
     }

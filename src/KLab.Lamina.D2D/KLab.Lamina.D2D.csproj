@@ -16,6 +16,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="KLab.Lamina.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\KLab.Lamina.Abstractions\KLab.Lamina.Abstractions.csproj" />
     <ProjectReference Include="..\KLab.Lamina.Ui\KLab.Lamina.Ui.csproj" />
   </ItemGroup>

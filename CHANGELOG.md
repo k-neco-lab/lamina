@@ -4,6 +4,19 @@ All notable changes to **Lamina** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-24
+
+### Added
+- **Help Vector Icon** (`KLab.Lamina.Ui`):
+  - Added standard `"help"` (`?` inside a circle matching `"info"` stroke/proportion conventions) to `IconShapes` and `IconCatalog`.
+- **Targeted D2D Target Cache Eviction** (`KLab.Lamina.D2D`):
+  - Upgraded `D2DDrawContext` to cache per-texture `ID2D1Bitmap1` render targets and added `ReleaseTargetCache(ID3D11Texture2D?)`, `HasCachedTarget(ID3D11Texture2D)`, and `CachedTargetCount`.
+  - Updated `D2DPanelSurfaceHost` resize and dispose paths to release only the retired/owned textures instead of clearing the global target cache for other panels sharing the same `D2DDrawContext`.
+
+### Changed
+- **Multi-Frame Deferred Texture Retirement** (`KLab.Lamina.D2D`):
+  - Upgraded `SharedTextureSwapChain` from a single `retiredTexture` slot to a frame-counted `>= 3`-frame deferred disposal queue (`DefaultDeferredRetirementFrames = 3`, `DeferredRetirementFrames`, `DeferredRetirementCount`), preventing premature disposal of shared textures still sampled by `vrcompositor` during consecutive resizes while guaranteeing full cleanup on `Dispose()`.
+
 ## [0.2.0] - 2026-12-22
 
 ### Added

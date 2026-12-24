@@ -38,10 +38,10 @@ public sealed class D2DDrawContext : IDrawContext, IDisposable
     private readonly Dictionary<VectorPath, LinkedListNode<GeometryEntry>> geometries = new(ReferenceEqualityComparer.Instance);
     private readonly LinkedList<GeometryEntry> geometryLru = new();
     private readonly ConditionalWeakTable<ID3D11Texture2D, ID2D1Bitmap1> imageBitmaps = new();
+    private readonly Dictionary<ID3D11Texture2D, ID2D1Bitmap1> targetBitmaps = new(ReferenceEqualityComparer.Instance);
     private readonly Stack<Matrix3x2> transforms = new();
     private readonly Stack<ScopeKind> scopes = new();
-    private ID3D11Texture2D? targetTexture;
-    private ID2D1Bitmap1? targetBitmap;
+    private ID3D11Texture2D? activeTargetTexture;
     private bool drawing;
     private bool disposed;
 
@@ -93,7 +93,10 @@ public sealed class D2DDrawContext : IDrawContext, IDisposable
     public TextLayoutCache TextCache => textCache;
     public int CachedBrushCount => brushes.Count;
     public int CachedGeometryCount => geometries.Count;
+    public int CachedTargetCount => targetBitmaps.Count;
     public TextAntialiasMode TextAntialiasMode => context.TextAntialiasMode;
+
+    public bool HasCachedTarget(ID3D11Texture2D target) => target is not null && targetBitmaps.ContainsKey(target);
 
     /// <summary>
     /// Zero-copy binds <paramref name="target"/> via <see cref="IDXGISurface"/> and begins a Direct2D drawing frame.
@@ -107,12 +110,8 @@ public sealed class D2DDrawContext : IDrawContext, IDisposable
             throw new InvalidOperationException("BeginFrame called while a frame is already active.");
         }
 
-        if (!ReferenceEquals(target, targetTexture))
+        if (!targetBitmaps.TryGetValue(target, out var targetBitmap))
         {
-            targetBitmap?.Dispose();
-            targetBitmap = null;
-            targetTexture = null;
-
             using var surface = target.QueryInterface<IDXGISurface>();
             targetBitmap = context.CreateBitmapFromDxgiSurface(
                 surface,
@@ -121,9 +120,10 @@ public sealed class D2DDrawContext : IDrawContext, IDisposable
                     Dpi,
                     Dpi,
                     BitmapOptions.Target | BitmapOptions.CannotDraw));
-            targetTexture = target;
+            targetBitmaps[target] = targetBitmap;
         }
 
+        activeTargetTexture = target;
         context.Target = targetBitmap;
         context.BeginDraw();
         drawing = true;
@@ -148,12 +148,39 @@ public sealed class D2DDrawContext : IDrawContext, IDisposable
         drawing = false;
         var result = context.EndDraw();
         context.Target = null;
+        activeTargetTexture = null;
         d3d.Context.Flush();
         return !result.Failure || result.Code != Vortice.DXGI.ResultCode.DeviceRemoved.Code;
     }
 
     /// <summary>
-    /// Releases the cached target <see cref="ID2D1Bitmap1"/> so resized or disposed textures are never pinned by COM references.
+    /// Releases the cached target <see cref="ID2D1Bitmap1"/> for a specific texture without evicting other active panels.
+    /// </summary>
+    public bool ReleaseTargetCache(ID3D11Texture2D? target)
+    {
+        if (target is null)
+        {
+            return false;
+        }
+        if (drawing && ReferenceEquals(target, activeTargetTexture))
+        {
+            throw new InvalidOperationException("Cannot release the active target cache while drawing.");
+        }
+        if (!targetBitmaps.Remove(target, out var bitmap))
+        {
+            return false;
+        }
+        if (ReferenceEquals(activeTargetTexture, target))
+        {
+            context.Target = null;
+            activeTargetTexture = null;
+        }
+        bitmap.Dispose();
+        return true;
+    }
+
+    /// <summary>
+    /// Releases all cached target <see cref="ID2D1Bitmap1"/> entries so resized or disposed textures are never pinned by COM references.
     /// </summary>
     public void ClearTargetCache()
     {
@@ -162,9 +189,12 @@ public sealed class D2DDrawContext : IDrawContext, IDisposable
             throw new InvalidOperationException("Cannot clear target cache while drawing.");
         }
         context.Target = null;
-        targetBitmap?.Dispose();
-        targetBitmap = null;
-        targetTexture = null;
+        activeTargetTexture = null;
+        foreach (var bitmap in targetBitmaps.Values)
+        {
+            bitmap.Dispose();
+        }
+        targetBitmaps.Clear();
     }
 
     public void SetLocale(string locale) => textCache.Locale = locale;
@@ -329,9 +359,12 @@ public sealed class D2DDrawContext : IDrawContext, IDisposable
         }
         disposed = true;
         context.Target = null;
-        targetBitmap?.Dispose();
-        targetBitmap = null;
-        targetTexture = null;
+        activeTargetTexture = null;
+        foreach (var bitmap in targetBitmaps.Values)
+        {
+            bitmap.Dispose();
+        }
+        targetBitmaps.Clear();
 
         foreach (var entry in brushLru)
         {

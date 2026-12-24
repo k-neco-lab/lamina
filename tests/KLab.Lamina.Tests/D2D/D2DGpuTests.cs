@@ -278,11 +278,109 @@ public sealed class D2DGpuTests
         Assert.Equal(320, host.TextureHeight);
         Assert.True(host.SwapChain.HasDeferredRetirement);
 
-        // Render resized frame; previous front texture is retired safely.
+        // Render resized frame; retired textures must remain deferred for at least 3 frames.
         Assert.True(host.RenderIfDirty());
-        Assert.False(host.SwapChain.HasDeferredRetirement);
+        Assert.True(host.SwapChain.HasDeferredRetirement);
         Assert.Equal(640, host.LastSubmittedWidth);
         Assert.Equal(320, host.LastSubmittedHeight);
+
+        // Frame 2 after resize: still deferred (< 3 frames).
+        Assert.False(host.RenderIfDirty());
+        Assert.True(host.SwapChain.HasDeferredRetirement);
+
+        // Frame 3 after resize: deferred textures are now safely disposed.
+        Assert.False(host.RenderIfDirty());
+        Assert.False(host.SwapChain.HasDeferredRetirement);
+        Assert.Equal(0, host.SwapChain.DeferredRetirementCount);
+    }
+
+    [Fact]
+    public void SharedTextureSwapChain_Consecutive20FrameResize_DefersDisposalForAtLeastThreeFramesAndCleansUpOnDispose()
+    {
+        using var device = new VrD3D11Device(adapterIndex: 0, allowWarpFallback: false);
+        using var swapChain = new SharedTextureSwapChain(device, 200, 120);
+
+        Assert.True(swapChain.DeferredRetirementFrames >= 3);
+        int delay = swapChain.DeferredRetirementFrames;
+
+        var retiredPerFrame = new List<(ID3D11Texture2D Front, ID3D11Texture2D Back)>();
+
+        for (int frame = 0; frame < 20; frame++)
+        {
+            var oldFront = swapChain.FrontTexture;
+            var oldBack = swapChain.BackTexture;
+            Assert.True(swapChain.Resize(200 + (frame + 1) * 8, 120 + (frame + 1) * 4));
+            retiredPerFrame.Add((oldFront, oldBack));
+
+            swapChain.RetireDeferred();
+            int completedFrames = frame + 1;
+
+            for (int k = 0; k <= frame; k++)
+            {
+                int elapsed = completedFrames - k;
+                var (f, b) = retiredPerFrame[k];
+                if (elapsed < delay)
+                {
+                    Assert.NotEqual(nint.Zero, f.NativePointer);
+                    Assert.NotEqual(nint.Zero, b.NativePointer);
+                }
+                else
+                {
+                    Assert.Equal(nint.Zero, f.NativePointer);
+                    Assert.Equal(nint.Zero, b.NativePointer);
+                }
+            }
+        }
+
+        Assert.True(swapChain.HasDeferredRetirement);
+        Assert.Equal((delay - 1) * 2, swapChain.DeferredRetirementCount);
+
+        swapChain.Dispose();
+        Assert.False(swapChain.HasDeferredRetirement);
+        Assert.Equal(0, swapChain.DeferredRetirementCount);
+
+        foreach (var (f, b) in retiredPerFrame)
+        {
+            Assert.Equal(nint.Zero, f.NativePointer);
+            Assert.Equal(nint.Zero, b.NativePointer);
+        }
+    }
+
+    [Fact]
+    public void D2DPanelSurfaceHost_PanelAResize_DoesNotClearPanelBTargetCache()
+    {
+        using var device = new VrD3D11Device(adapterIndex: 0, allowWarpFallback: false);
+        using var sharedDrawContext = new D2DDrawContext(device);
+        using var panelA = new D2DPanelSurfaceHost("panel-a", device, sharedDrawContext, 320, 180);
+        using var panelB = new D2DPanelSurfaceHost("panel-b", device, sharedDrawContext, 400, 200);
+
+        panelA.SetContent(BuildSamplePanel(out _, out _));
+        panelB.SetContent(BuildSamplePanel(out _, out _));
+
+        // Render both panels so both have cached target bitmaps on the shared D2DDrawContext.
+        Assert.True(panelA.RenderIfDirty());
+        Assert.True(panelB.RenderIfDirty());
+
+        var panelAOldFront = panelA.FrontTexture;
+        var panelBFront = panelB.FrontTexture;
+        Assert.True(sharedDrawContext.HasCachedTarget(panelAOldFront));
+        Assert.True(sharedDrawContext.HasCachedTarget(panelBFront));
+        int countBeforeResize = sharedDrawContext.CachedTargetCount;
+        Assert.True(countBeforeResize >= 2);
+
+        // Resizing panel A must evict only panel A's retired textures and never disturb panel B's cached target.
+        panelA.Resize(480, 260);
+        Assert.False(sharedDrawContext.HasCachedTarget(panelAOldFront));
+        Assert.True(sharedDrawContext.HasCachedTarget(panelBFront));
+
+        // Disposing panel A must also preserve panel B's cached target.
+        panelA.Dispose();
+        Assert.True(sharedDrawContext.HasCachedTarget(panelBFront));
+
+        // Panel B continues rendering cleanly on the shared D2DDrawContext.
+        panelB.MarkDirty();
+        Assert.True(panelB.RenderIfDirty());
+        Assert.Equal(2, panelB.GpuRenderCount);
     }
 
     [Fact]

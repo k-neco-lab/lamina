@@ -374,8 +374,13 @@ public sealed class D2DPanelSurfaceHost : IVrOverlayFrameSurface, IVrPanelInputS
         var (texW, texH) = ComputeTextureSize(width, height, density);
         if (texW != swapChain.Width || texH != swapChain.Height)
         {
-            drawContext.ClearTargetCache();
-            swapChain.Resize(texW, texH);
+            var oldFront = swapChain.FrontTexture;
+            var oldBack = swapChain.BackTexture;
+            if (swapChain.Resize(texW, texH))
+            {
+                drawContext.ReleaseTargetCache(oldFront);
+                drawContext.ReleaseTargetCache(oldBack);
+            }
         }
     }
 
@@ -390,7 +395,8 @@ public sealed class D2DPanelSurfaceHost : IVrOverlayFrameSurface, IVrPanelInputS
             return;
         }
         disposed = true;
-        drawContext.ClearTargetCache();
+        drawContext.ReleaseTargetCache(swapChain.FrontTexture);
+        drawContext.ReleaseTargetCache(swapChain.BackTexture);
         swapChain.Dispose();
         if (ownsDrawContext)
         {
